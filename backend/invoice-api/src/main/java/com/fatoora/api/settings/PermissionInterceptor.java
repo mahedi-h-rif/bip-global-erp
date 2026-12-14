@@ -108,6 +108,9 @@ public class PermissionInterceptor implements HandlerInterceptor, WebMvcConfigur
         if (feature == null || !access.permissions().containsKey(feature))
             return "You don't have access to this part of the system.";
         String act = crud(method, parts);
+        // A scan is sent as PUT but stores nothing: it fills the form for whoever may add or edit the entry.
+        if ("PUT".equals(method) && "scan".equals(parts[parts.length - 1]))
+            act = access.permissions().get(feature).contains("create") ? "create" : "update";
         if (!access.permissions().get(feature).contains(act))
             return "You don't have permission to " + act + " here.";
         return null;

@@ -50,6 +50,16 @@ class PerUserAccessTest {
     }
 
     @Test
+    void scanningIsPartOfAddingAnEntry() {
+        var add = new PermissionInterceptor.Access(AccessCodec.parse("accounts:view|create", null), false);
+        assertNull(PermissionInterceptor.check(add, "PUT", "accounts/scan".split("/")), "it only fills the form");
+        assertNotNull(PermissionInterceptor.check(add, "PUT", "accounts/expenses/5".split("/")), "editing still needs update");
+
+        var view = new PermissionInterceptor.Access(AccessCodec.parse("accounts:view", null), false);
+        assertNotNull(PermissionInterceptor.check(view, "PUT", "accounts/scan".split("/")));
+    }
+
+    @Test
     void codecRoundTripsAndAlwaysKeepsView() {
         var p = AccessCodec.clean(java.util.Map.of("invoices", java.util.List.of("create"), "nonsense", java.util.List.of("view")));
         org.junit.jupiter.api.Assertions.assertEquals("invoices:create|view", AccessCodec.encode(p));
