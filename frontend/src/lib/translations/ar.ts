@@ -212,6 +212,8 @@ export const ar: Record<string, string> = {
   "Income · card": "الدخل · بطاقة",
   "Expense · cash": "المصروف · نقداً",
   "Expense · card": "المصروف · بطاقة",
+  "Income · bank / cheque / other": "الدخل · تحويل / شيك / أخرى",
+  "Expense · bank / cheque / other": "المصروف · تحويل / شيك / أخرى",
   "Month-wise": "حسب الشهر",
   "Day-wise": "حسب اليوم",
   "By customer": "حسب العميل",

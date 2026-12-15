@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import useSWR from "swr";
-import { Banknote, CircleDollarSign, Coins, CreditCard, Hourglass, Pencil, PiggyBank, Plus, Receipt, ScanLine, Trash2, Users, Wallet } from "lucide-react";
+import { Banknote, CircleDollarSign, Coins, CreditCard, Hourglass, Landmark, Pencil, PiggyBank, Plus, Receipt, ScanLine, Trash2, Users, Wallet } from "lucide-react";
 import { api, ApiError, fetcher, uploadFile } from "@/lib/api";
 import type { AccountExpense, AccountIncome, AccountMonth, AccountPeople, AccountYear, EditedBy, ExpenseCategory, InvoiceScan, PartnerRow, PartnerWithdrawal, PaymentMethod } from "@/lib/types";
 import { date, dateTime, money, paymentMethodLabel } from "@/lib/format";
@@ -23,31 +23,43 @@ const categories = Object.keys(categoryLabel).filter((c) => c !== "WORKERS") as 
 const small = "inline-flex items-center gap-1 rounded-md border border-line bg-white px-2 py-1 text-xs font-medium hover:bg-canvas disabled:opacity-40";
 const num = (v: string | null | undefined) => (v == null || v === "" ? 0 : Number(v));
 
-/** Totals of a payment-method amount split into Cash and Card (other methods and null are ignored). */
-function methodSplit<T extends { method: PaymentMethod | null }>(rows: T[], value: (r: T) => string) {
-  let cash = 0, card = 0;
+type Split = { cash: number; card: number; other: number };
+
+/** Totals of a payment-method amount split into Cash, Card and the rest (bank transfer, cheque, other, none). */
+function methodSplit<T extends { method: PaymentMethod | null }>(rows: T[], value: (r: T) => string): Split {
+  let cash = 0, card = 0, other = 0;
   for (const r of rows) {
-    if (r.method === "CASH") cash += num(value(r));
-    else if (r.method === "CARD") card += num(value(r));
+    if (r.method === "CARD") card += num(value(r));
+    else if (r.method === "CASH" || r.method == null) cash += num(value(r));
+    else other += num(value(r));
   }
-  return { cash, card };
+  return { cash, card, other };
 }
 
-/** Four tiles with the cash/card split of money in (received) and money out (expenses). */
-function MethodBreakdown({ received, expense }: { received: { cash: number; card: number }; expense: { cash: number; card: number } }) {
+/** Two rows of tiles: money in (received) and money out (expenses), each split into cash, card and bank / cheque / other. */
+function MethodBreakdown({ received, expense }: { received: Split; expense: Split }) {
   const t = useT();
-  const items: { label: string; value: number; icon: typeof Wallet; tone?: string }[] = [
+  type Item = { label: string; value: number; icon: typeof Wallet; tone?: string };
+  const incomeRow: Item[] = [
     { label: t("Income · cash"), value: received.cash, icon: Coins, tone: "text-ok" },
     { label: t("Income · card"), value: received.card, icon: CreditCard, tone: "text-ok" },
+    { label: t("Income · bank / cheque / other"), value: received.other, icon: Landmark, tone: "text-ok" },
+  ];
+  const expenseRow: Item[] = [
     { label: t("Expense · cash"), value: expense.cash, icon: Coins },
     { label: t("Expense · card"), value: expense.card, icon: CreditCard },
+    { label: t("Expense · bank / cheque / other"), value: expense.other, icon: Landmark },
   ];
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((it) => (
-        <div key={it.label} className="rounded-xl border border-line bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-muted"><span className="text-xs font-medium">{it.label}</span><it.icon className="size-4" aria-hidden /></div>
-          <p className={`tabular mt-2 text-lg font-semibold ${it.tone ?? ""}`}>{money(it.value)}</p>
+    <div className="mt-4 space-y-4">
+      {[incomeRow, expenseRow].map((row, i) => (
+        <div key={i} className="grid gap-4 sm:grid-cols-3">
+          {row.map((it) => (
+            <div key={it.label} className="rounded-xl border border-line bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between text-muted"><span className="text-xs font-medium">{it.label}</span><it.icon className="size-4" aria-hidden /></div>
+              <p className={`tabular mt-2 text-lg font-semibold ${it.tone ?? ""}`}>{money(it.value)}</p>
+            </div>
+          ))}
         </div>
       ))}
     </div>
@@ -588,9 +600,9 @@ function WithdrawalForm({ partnerId, partners, initial, defaultDate, onDone, onC
   }
   const set = (k: keyof typeof w) => (e: { target: { value: string } }) => setW({ ...w, [k]: e.target.value });
   return (
-    <form onSubmit={submit} className="grid gap-3 border-t border-line bg-canvas/60 p-4 sm:grid-cols-4">
+    <form onSubmit={submit} className="grid gap-3 border-t border-line bg-canvas/60 p-4 sm:grid-cols-2 xl:grid-cols-4">
       {pickPartner && (
-        <Field label={t("Partner")} className="sm:col-span-4" hint={t("Pick a partner, or type a new name to add them")}>
+        <Field label={t("Partner")} className="sm:col-span-2 xl:col-span-4" hint={t("Pick a partner, or type a new name to add them")}>
           <NameInput value={pname} onChange={(e) => setPname(e.target.value)} options={partners?.map((p) => p.name)} placeholder={t("Partner name")} />
         </Field>
       )}
@@ -598,12 +610,12 @@ function WithdrawalForm({ partnerId, partners, initial, defaultDate, onDone, onC
       <Field label={t("Amount")}><Input type="number" min="0" step="0.01" required autoFocus className="text-end" value={w.amount} onChange={set("amount")} /></Field>
       <Field label={t("Reference")}><Input value={w.reference} onChange={set("reference")} /></Field>
       <Field label={t("Approved by")}><Input value={w.approvedBy} onChange={set("approvedBy")} /></Field>
-      <Field label={t("Notes")} className="sm:col-span-4"><Input value={w.notes} onChange={set("notes")} dir="auto" /></Field>
-      <div className="flex gap-2 sm:col-span-4">
+      <Field label={t("Notes")} className="sm:col-span-2 xl:col-span-4"><Input value={w.notes} onChange={set("notes")} dir="auto" /></Field>
+      <div className="flex gap-2 sm:col-span-2 xl:col-span-4">
         <Button type="submit" loading={busy}>{initial ? t("Save") : t("Add withdrawal")}</Button>
         <Button type="button" variant="secondary" onClick={onCancel}>{t("Cancel")}</Button>
       </div>
-      {(pickError || error) && <div className="sm:col-span-4"><Alert tone="bad">{pickError ?? error}</Alert></div>}
+      {(pickError || error) && <div className="sm:col-span-2 xl:col-span-4"><Alert tone="bad">{pickError ?? error}</Alert></div>}
     </form>
   );
 }
